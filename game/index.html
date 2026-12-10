@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>When the Mountain Calls</title>
+    <link rel="icon" href="data:,">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+        }
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        #mapContainer {
+            flex: 1;
+            padding: 10px;
+            overflow: auto;
+            background: #121212;
+        }
+        #map {
+            font-size: 18px;
+            line-height: 1.2;
+            white-space: pre;
+            font-family: 'Courier New', monospace;
+        }
+        .tile { display: inline; }
+        .wall { color: #888; }
+        .floor { color: #555; }
+        .trail { color: #aaa; }
+        .rock { color: #777; }
+        .water { color: #44a; }
+        .chasm { color: #333; background: #222; }
+        .exit { color: #4f4; font-weight: bold; }
+        .player { color: #ff0; font-weight: bold; }
+        .enemy { color: #f44; font-weight: bold; }
+        .gear { color: #ffd700; font-weight: bold; }
+        .clue { color: #0f0; font-weight: bold; }
+        .dark { opacity: 0.3; }
+        .hidden { visibility: hidden; }
+        #panel {
+            width: 320px;
+            padding: 15px;
+            background: #1a1a1a;
+            border-left: 2px solid #444;
+            overflow: auto;
+            font-size: 14px;
+        }
+        .panelSection {
+            margin-bottom: 12px;
+            padding: 8px;
+            background: #222;
+            border-radius: 4px;
+        }
+        .panelSection h2 {
+            color: #4af;
+            font-size: 13px;
+            margin-bottom: 5px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 3px;
+        }
+        .statRow {
+            display: flex;
+            justify-content: space-between;
+            margin: 2px 0;
+        }
+        .statLabel { color: #aaa; }
+        .statValue { color: #fff; font-weight: bold; }
+        .gearItem {
+            margin: 3px 0;
+            padding: 2px 5px;
+            background: #2a2a2a;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .gearItem:hover { background: #3a3a3a; }
+        .gearItem.active { border: 1px solid #ffd700; }
+        #messageLog {
+            height: 120px;
+            overflow: auto;
+            border: 1px solid #444;
+            padding: 5px;
+            background: #000;
+            font-size: 12px;
+        }
+        .logEntry { margin: 2px 0; }
+        .logEntry.error { color: #f44; }
+        .logEntry.success { color: #4f4; }
+        .logEntry.info { color: #aaa; }
+        #helpOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            padding: 20px;
+            overflow: auto;
+        }
+        #helpContent {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 5px;
+        }
+        #encounterMenu {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1a1a1a;
+            border: 2px solid #ffd700;
+            padding: 20px;
+            border-radius: 5px;
+            z-index: 100;
+            min-width: 300px;
+        }
+        #encounterMenu h3 { color: #ff0; margin-bottom: 10px; }
+        .menuOption {
+            margin: 8px 0;
+            padding: 8px;
+            background: #222;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        .menuOption:hover { background: #333; }
+        .menuOption:disabled { opacity: 0.5; cursor: not-allowed; }
+        #banner {
+            display: none;
+            position: fixed;
+            top: 20%; left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(90deg, #ffd700, #ff8c00);
+            color: #000;
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 5px;
+            z-index: 200;
+            box-shadow: 0 0 20px rgba(255,215,0,0.5);
+            animation: pulse 2s ease-in-out;
+        }
+        @keyframes pulse {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        #titleScreen, #deathScreen, #victoryScreen {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #000;
+            z-index: 300;
+            padding: 20px;
+            overflow: auto;
+        }
+        .screenContent {
+            max-width: 800px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        #titleScreen h1 { color: #ff0; font-size: 48px; margin-bottom: 20px; text-shadow: 0 0 20px #ffd700; }
+        #titleScreen .subtitle { color: #aaa; font-size: 18px; margin-bottom: 30px; }
+        .screenStats {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px auto;
+            max-width: 500px;
+            text-align: left;
+        }
+        .screenStats h3 { color: #4af; margin-bottom: 10px; }
+        .screenStats .statRow { margin: 5px 0; }
+        #restartBtn {
+            background: #444;
+            color: #fff;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 5px;
+            margin: 10px;
+        }
+        #restartBtn:hover { background: #666; }
+        .credits { color: #666; font-size: 12px; margin-top: 30px; }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="mapContainer">
+            <pre id="map"></pre>
+        </div>
+        <div id="panel">
+            <div class="panelSection">
+                <h2>SEED</h2>
+                <div id="seedDisplay"></div>
+            </div>
+            <div class="panelSection">
+                <h2>REGION</h2>
+                <div id="regionDisplay"></div>
+            </div>
+            <div class="panelSection">
+                <h2>QUEST</h2>
+                <div id="questDisplay"></div>
+            </div>
+            <div class="panelSection">
+                <h2>CLUE</h2>
+                <div id="clueDisplay"></div>
+            </div>
+            <div class="panelSection">
+                <h2>GEAR</h2>
+                <div id="gearDisplay"></div>
+            </div>
+            <div class="panelSection">
+                <h2>STATS</h2>
+                <div class="statRow"><span class="statLabel">HP:</span><span class="statValue" id="hpDisplay">0/0</span></div>
+                <div class="statRow"><span class="statLabel">Stamina:</span><span class="statValue" id="staminaDisplay">0/0</span></div>
+                <div class="statRow"><span class="statLabel">Stones:</span><span class="statValue" id="stonesDisplay">0</span></div>
+                <div class="statRow"><span class="statLabel">Turns:</span><span class="statValue" id="turnsDisplay">0</span></div>
+                <div class="statRow"><span class="statLabel">Kills:</span><span class="statValue" id="killsDisplay">0</span></div>
+            </div>
+            <div class="panelSection">
+                <h2>MESSAGE LOG</h2>
+                <div id="messageLog"></div>
+            </div>
+            <div class="panelSection">
+                <h2>CONTROLS</h2>
+                <div>Arrows/WASD/hjkl: Move</div>
+                <div>g: Get item</div>
+                <div>u: Use gear</div>
+                <div>Space: Wait/Rest</div>
+                <div>?: Help</div>
+                <div>r: Restart</div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="banner"></div>
+    
+    <div id="encounterMenu">
+        <h3 id="encounterTitle">Encounter</h3>
+        <div id="encounterOptions"></div>
+    </div>
+    
+    <div id="helpOverlay">
+        <div id="helpContent">
+            <h2>When the Mountain Calls - Help</h2>
+            <p><strong>Movement:</strong> Arrow keys, WASD, or vi-keys (hjkl)</p>
+            <p><strong>Actions:</strong></p>
+            <ul>
+                <li><strong>g</strong> - Get item at your feet</li>
+                <li><strong>u</strong> - Use equipped gear</li>
+                <li><strong>Space</strong> - Wait/Rest (restores stamina, advances time)</li>
+                <li><strong>?</strong> - Show this help</li>
+                <li><strong>r</strong> - Restart game</li>
+            </ul>
+            <p><strong>Encounters:</strong> When adjacent to an enemy, you can:</p>
+            <ul>
+                <li><strong>F</strong> - Fight the enemy</li>
+                <li><strong>S</strong> - Sneak past (requires Torch in dark regions)</li>
+                <li><strong>T</strong> - Throw a stone to lure away (costs 1 stone)</li>
+                <li><strong>R</strong> - Retreat</li>
+            </ul>
+            <p><strong>Gear:</strong> Find gear to overcome dangers:</p>
+            <ul>
+                <li><strong>Rope</strong> - Cross chasms</li>
+                <li><strong>Torch</strong> - See in dark regions</li>
+                <li><strong>Warm Cloak</strong> - Survive blizzards</li>
+                <li><strong>Climbing Picks</strong> - Scale cliffs</li>
+                <li><strong>Charm of Quiet</strong> - Beasts don't wake unless attacked</li>
+            </ul>
+            <p><strong>Quest:</strong> Each seed has one quest. Find the true clue to learn where to go.</p>
+            <p><strong>Return Journey:</strong> The pass changes when you go back through visited regions!</p>
+            <p>Press any key to close this help.</p>
+        </div>
+    </div>
+    
+    <div id="titleScreen">
+        <div class="screenContent">
+            <h1>WHEN THE MOUNTAIN CALLS</h1>
+            <div class="subtitle">An ASCII Roguelike Adventure</div>
+            <div id="titleSeed" style="color: #aaa; margin: 20px 0;"></div>
+            <div id="titleQuest" style="color: #4af; margin: 20px 0; font-size: 18px;"></div>
+            <div style="margin: 30px 0;">
+                <strong>Controls:</strong> Arrows/WASD/hjkl to move, g to get, u to use, Space to wait, ? for help
+            </div>
+            <button id="restartBtn" onclick="startGame()">BEGIN ADVENTURE</button>
+            <div class="credits">All art: original ASCII drawn in code &mdash; no external assets</div>
+        </div>
+    </div>
+    
+    <div id="deathScreen">
+        <div class="screenContent">
+            <h1 style="color: #f44;">YOU HAVE FALLEN</h1>
+            <div class="subtitle">The mountain claims another soul...</div>
+            <div class="screenStats">
+                <h3>Run Summary</h3>
+                <div class="statRow"><span class="statLabel">Cause:</span><span class="statValue" id="deathCause"></span></div>
+                <div class="statRow"><span class="statLabel">Quest:</span><span class="statValue" id="deathQuest"></span></div>
+                <div class="statRow"><span class="statLabel">Status:</span><span class="statValue" id="deathStatus">FAILED</span></div>
+                <div class="statRow"><span class="statLabel">Regions Reached:</span><span class="statValue" id="deathRegions"></span></div>
+                <div class="statRow"><span class="statLabel">Turns:</span><span class="statValue" id="deathTurns"></span></div>
+                <div class="statRow"><span class="statLabel">Kills:</span><span class="statValue" id="deathKills"></span></div>
+                <div class="statRow"><span class="statLabel">Seed:</span><span class="statValue" id="deathSeed"></span></div>
+            </div>
+            <button id="restartBtn2" onclick="startGame()">TRY AGAIN (R)</button>
+            <div class="credits">All art: original ASCII drawn in code &mdash; no external assets</div>
+        </div>
+    </div>
+    
+    <div id="victoryScreen">
+        <div class="screenContent">
+            <h1 style="color: #4f4;">VICTORY!</h1>
+            <div class="subtitle">The mountain yields to your will...</div>
+            <div class="screenStats">
+                <h3>Run Summary</h3>
+                <div class="statRow"><span class="statLabel">Quest:</span><span class="statValue" id="victoryQuest"></span></div>
+                <div class="statRow"><span class="statLabel">Status:</span><span class="statValue" id="victoryStatus">COMPLETE</span></div>
+                <div class="statRow"><span class="statLabel">Regions Reached:</span><span class="statValue" id="victoryRegions"></span></div>
+                <div class="statRow"><span class="statLabel">Turns:</span><span class="statValue" id="victoryTurns"></span></div>
+                <div class="statRow"><span class="statLabel">Kills:</span><span class="statValue" id="victoryKills"></span></div>
+                <div class="statRow"><span class="statLabel">Seed:</span><span class="statValue" id="victorySeed"></span></div>
+            </div>
+            <button id="restartBtn3" onclick="startGame()">PLAY AGAIN (R)</button>
+            <div class="credits">All art: original ASCII drawn in code &mdash; no external assets</div>
+        </div>
+    </div>
+
+    <script src="src/config.js"></script>
+    <script src="src/rng.js"></script>
+    <script src="src/world.js"></script>
+    <script src="src/gear.js"></script>
+    <script src="src/encounter.js"></script>
+    <script src="src/render.js"></script>
+    <script src="src/input.js"></script>
+    <script src="src/shots.js"></script>
+    <script src="src/main.js"></script>
+</body>
+</html>
